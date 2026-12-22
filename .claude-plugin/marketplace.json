@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "natural-zh",
+  "owner": {
+    "name": "PPxu",
+    "url": "https://github.com/ppxu"
+  },
+  "description": "好好说话（natural-zh）Claude Code 插件市场清单。",
+  "plugins": [
+    {
+      "name": "natural-zh",
+      "source": "./",
+      "description": "按读者和用途调整中文表达，兼顾日常对话与多文体中文写作润色。",
+      "license": "MIT",
+      "keywords": [
+        "chinese",
+        "writing",
+        "editing",
+        "humanizer",
+        "agent-skills"
+      ]
+    }
+  ]
+}

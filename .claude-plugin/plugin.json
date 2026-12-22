@@ -1,0 +1,23 @@
+{
+  "name": "natural-zh",
+  "description": "按读者和用途调整中文表达，兼顾日常对话与多文体中文写作润色。",
+  "version": "0.2.1",
+  "author": {
+    "name": "PPxu",
+    "url": "https://github.com/ppxu"
+  },
+  "homepage": "https://github.com/ppxu/natural-zh",
+  "repository": "https://github.com/ppxu/natural-zh",
+  "license": "MIT",
+  "keywords": [
+    "chinese",
+    "writing",
+    "editing",
+    "humanizer",
+    "agent-skills",
+    "prompt"
+  ],
+  "skills": [
+    "./"
+  ]
+}
