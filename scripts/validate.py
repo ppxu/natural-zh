@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate natural-zh skill files and optional Markdown protected structure.
+"""Validate natural-zh skill package, manifests, community files, and Markdown edits.
 
 Zero external dependencies (Python 3.9+ stdlib only).
 """
@@ -23,19 +23,30 @@ ALLOWED_FRONTMATTER_KEYS = {
 }
 SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 SEMVER_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+REQUIRED_COMMUNITY_FILES = (
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "SECURITY.md",
+    "AGENTS.md",
+    ".github/PULL_REQUEST_TEMPLATE.md",
+    ".github/ISSUE_TEMPLATE/config.yml",
+)
 
 
 def read_text(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8")
     except OSError as exc:
-        raise SystemExit(f"Cannot read {path}: {exc}") from exc
+        raise ValueError(f"Cannot read {path}: {exc}") from exc
 
 
 def parse_frontmatter(text: str) -> tuple[dict[str, object], str]:
     match = re.match(r"\A---\n(.*?)\n---\n(.*)\Z", text, re.DOTALL)
     if not match:
-        raise SystemExit("SKILL.md must begin with YAML frontmatter delimited by ---")
+        raise ValueError("SKILL.md must begin with YAML frontmatter delimited by ---")
     raw_yaml, body = match.group(1), match.group(2)
 
     data: dict[str, object] = {}
@@ -45,17 +56,17 @@ def parse_frontmatter(text: str) -> tuple[dict[str, object], str]:
             continue
         if raw_line.startswith("  "):
             if current_map_key is None:
-                raise SystemExit(f"Unexpected indented YAML line: {raw_line}")
+                raise ValueError(f"Unexpected indented YAML line: {raw_line}")
             key, sep, val = raw_line.strip().partition(":")
             if not sep:
-                raise SystemExit(f"Invalid nested YAML line: {raw_line}")
+                raise ValueError(f"Invalid nested YAML line: {raw_line}")
             nested = data[current_map_key]
             assert isinstance(nested, dict)
             nested[key.strip()] = val.strip().strip('"').strip("'")
             continue
         key, sep, val = raw_line.partition(":")
         if not sep:
-            raise SystemExit(f"Invalid YAML line in frontmatter: {raw_line}")
+            raise ValueError(f"Invalid YAML line in frontmatter: {raw_line}")
         key = key.strip()
         val = val.strip()
         if val == "":
@@ -67,12 +78,26 @@ def parse_frontmatter(text: str) -> tuple[dict[str, object], str]:
     return data, body
 
 
-def validate_skill_package() -> None:
-    errors: list[str] = []
+def check_relative_links(root: Path, doc_rel: str, text: str, errors: list[str]) -> None:
+    for target in re.findall(r"\]\(((?!https?://|#|mailto:)[^)]+)\)", text):
+        clean_target = target.split("#", 1)[0]
+        if clean_target and not (root / clean_target).exists():
+            errors.append(f"Broken relative link in {doc_rel}: {target}")
 
-    skill_path = ROOT / "SKILL.md"
+
+def validate_skill_package(root: Path = ROOT) -> tuple[list[str], dict[str, object]]:
+    errors: list[str] = []
+    summary: dict[str, object] = {}
+
+    skill_path = root / "SKILL.md"
+    if not skill_path.is_file():
+        return ["Missing SKILL.md"], summary
+
     skill_text = read_text(skill_path)
-    frontmatter, body = parse_frontmatter(skill_text)
+    try:
+        frontmatter, body = parse_frontmatter(skill_text)
+    except ValueError as exc:
+        return [str(exc)], summary
 
     unknown_keys = set(frontmatter) - ALLOWED_FRONTMATTER_KEYS
     if unknown_keys:
@@ -97,18 +122,21 @@ def validate_skill_package() -> None:
     version = metadata.get("version", "") if isinstance(metadata, dict) else ""
     if not isinstance(version, str) or not SEMVER_RE.match(version):
         errors.append(f"SKILL.md metadata.version must be semver, got {version!r}")
+    summary["version"] = version
 
     skill_lines = len(skill_text.splitlines())
+    summary["skill_lines"] = skill_lines
     if skill_lines > 80:
         errors.append(f"Keep SKILL.md lean (<= 80 lines); currently {skill_lines} lines")
 
-    # Check references linked from SKILL.md and verify no orphaned or missing files.
-    refs_dir = ROOT / "references"
+    # References linked from SKILL.md
+    refs_dir = root / "references"
     if not refs_dir.is_dir():
         errors.append("Missing references/ directory")
         actual_refs: set[str] = set()
     else:
         actual_refs = {f"references/{p.name}" for p in refs_dir.glob("*.md")}
+    summary["references"] = len(actual_refs)
 
     linked_refs = set(re.findall(r"references/[a-zA-Z0-9._-]+\.md", body))
     missing_refs = sorted(linked_refs - actual_refs)
@@ -119,12 +147,12 @@ def validate_skill_package() -> None:
         errors.append(f"Unreferenced files in references/: {orphan_refs}")
 
     for rel in sorted(actual_refs):
-        ref_lines = len(read_text(ROOT / rel).splitlines())
+        ref_lines = len(read_text(root / rel).splitlines())
         if ref_lines > 90:
             errors.append(f"Keep {rel} focused (<= 90 lines); currently {ref_lines} lines")
 
-    # Check agents/openai.yaml
-    openai_yaml_path = ROOT / "agents" / "openai.yaml"
+    # agents/openai.yaml
+    openai_yaml_path = root / "agents" / "openai.yaml"
     if not openai_yaml_path.is_file():
         errors.append("Missing agents/openai.yaml")
     else:
@@ -140,8 +168,48 @@ def validate_skill_package() -> None:
             if required_key not in openai_yaml:
                 errors.append(f"agents/openai.yaml missing {required_key}")
 
-    # Check dist/natural-zh-lite.md
-    lite_path = ROOT / "dist" / "natural-zh-lite.md"
+    # .claude-plugin manifests
+    plugin_path = root / ".claude-plugin" / "plugin.json"
+    marketplace_path = root / ".claude-plugin" / "marketplace.json"
+    if not plugin_path.is_file():
+        errors.append("Missing .claude-plugin/plugin.json")
+    else:
+        try:
+            plugin = json.loads(read_text(plugin_path))
+        except json.JSONDecodeError as exc:
+            errors.append(f"Invalid JSON in .claude-plugin/plugin.json: {exc}")
+        else:
+            if plugin.get("name") != "natural-zh":
+                errors.append(".claude-plugin/plugin.json name must be 'natural-zh'")
+            if plugin.get("skills") != ["./"]:
+                errors.append(".claude-plugin/plugin.json skills must be ['./']")
+            if plugin.get("license") != "MIT":
+                errors.append(".claude-plugin/plugin.json license must be 'MIT'")
+            if version and plugin.get("version") != version:
+                errors.append(
+                    f"Version mismatch: .claude-plugin/plugin.json has {plugin.get('version')}, expected {version}"
+                )
+
+    if not marketplace_path.is_file():
+        errors.append("Missing .claude-plugin/marketplace.json")
+    else:
+        try:
+            marketplace = json.loads(read_text(marketplace_path))
+        except json.JSONDecodeError as exc:
+            errors.append(f"Invalid JSON in .claude-plugin/marketplace.json: {exc}")
+        else:
+            if marketplace.get("name") != "natural-zh":
+                errors.append(".claude-plugin/marketplace.json name must be 'natural-zh'")
+            plugins = marketplace.get("plugins")
+            if not isinstance(plugins, list) or not plugins:
+                errors.append(".claude-plugin/marketplace.json must list at least one plugin")
+            elif plugins[0].get("name") != "natural-zh" or plugins[0].get("source") != "./":
+                errors.append(
+                    ".claude-plugin/marketplace.json first plugin must have name 'natural-zh' and source './'"
+                )
+
+    # dist/natural-zh-lite.md
+    lite_path = root / "dist" / "natural-zh-lite.md"
     if not lite_path.is_file():
         errors.append("Missing dist/natural-zh-lite.md")
     else:
@@ -151,24 +219,19 @@ def validate_skill_package() -> None:
                 f"Keep dist/natural-zh-lite.md concise (<= 40 lines); currently {lite_lines}"
             )
 
-    # Check LICENSE, README.md, CHANGELOG.md
-    if not (ROOT / "LICENSE").is_file():
-        errors.append("Missing LICENSE file")
+    # Standard community files & relative links
+    for rel in REQUIRED_COMMUNITY_FILES:
+        file_path = root / rel
+        if not file_path.is_file() or not read_text(file_path).strip():
+            errors.append(f"Missing or empty community file: {rel}")
 
-    readme_path = ROOT / "README.md"
-    if not readme_path.is_file():
-        errors.append("Missing README.md")
-    else:
-        readme_text = read_text(readme_path)
-        for target in re.findall(r"\]\(((?!https?://|#|mailto:)[^)]+)\)", readme_text):
-            clean_target = target.split("#", 1)[0]
-            if clean_target and not (ROOT / clean_target).exists():
-                errors.append(f"Broken relative link in README.md: {target}")
+    for doc_rel in ("README.md", "CONTRIBUTING.md"):
+        doc_path = root / doc_rel
+        if doc_path.is_file():
+            check_relative_links(root, doc_rel, read_text(doc_path), errors)
 
-    changelog_path = ROOT / "CHANGELOG.md"
-    if not changelog_path.is_file():
-        errors.append("Missing CHANGELOG.md")
-    else:
+    changelog_path = root / "CHANGELOG.md"
+    if changelog_path.is_file():
         changelog_text = read_text(changelog_path)
         heading = re.search(r"(?m)^## \[?([0-9]+\.[0-9]+\.[0-9]+)\]?", changelog_text)
         if not heading:
@@ -178,8 +241,8 @@ def validate_skill_package() -> None:
                 f"Version mismatch: SKILL.md has {version}, CHANGELOG.md top entry has {heading.group(1)}"
             )
 
-    # Check evals/cases.json
-    evals_path = ROOT / "evals" / "cases.json"
+    # evals/cases.json
+    evals_path = root / "evals" / "cases.json"
     if not evals_path.is_file():
         errors.append("Missing evals/cases.json")
     else:
@@ -198,6 +261,7 @@ def validate_skill_package() -> None:
             if not isinstance(cases, list) or len(cases) < 5:
                 errors.append("evals/cases.json must contain at least 5 test cases")
             else:
+                summary["eval_cases"] = len(cases)
                 seen_ids: set[str] = set()
                 for item in cases:
                     cid = item.get("id")
@@ -210,17 +274,7 @@ def validate_skill_package() -> None:
                     if ref is not None and ref not in actual_refs:
                         errors.append(f"Eval case {cid!r} points to missing reference: {ref}")
 
-    if errors:
-        print("Validation failed:", file=sys.stderr)
-        for err in errors:
-            print(f"  - {err}", file=sys.stderr)
-        raise SystemExit(1)
-
-    print(
-        f"natural-zh v{version} valid "
-        f"(SKILL.md: {skill_lines} lines, {len(actual_refs)} references, "
-        f"{len(payload['cases'])} eval cases)"
-    )
+    return errors, summary
 
 
 def protected_markdown_parts(text: str) -> dict[str, object]:
@@ -235,11 +289,15 @@ def protected_markdown_parts(text: str) -> dict[str, object]:
     }
 
 
-def check_markdown_files(before_path: Path, after_path: Path) -> None:
-    before = protected_markdown_parts(read_text(before_path))
-    after = protected_markdown_parts(read_text(after_path))
+def compare_markdown_texts(before_text: str, after_text: str) -> dict[str, object]:
+    before = protected_markdown_parts(before_text)
+    after = protected_markdown_parts(after_text)
     preserved = {key: before[key] == after[key] for key in before}
-    result = {"preserved": preserved, "passed": all(preserved.values())}
+    return {"preserved": preserved, "passed": all(preserved.values())}
+
+
+def check_markdown_files(before_path: Path, after_path: Path) -> None:
+    result = compare_markdown_texts(read_text(before_path), read_text(after_path))
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if not result["passed"]:
         raise SystemExit(1)
@@ -256,8 +314,21 @@ def main() -> None:
     args = parser.parse_args()
     if args.check_markdown:
         check_markdown_files(Path(args.check_markdown[0]), Path(args.check_markdown[1]))
-    else:
-        validate_skill_package()
+        return
+
+    errors, summary = validate_skill_package(ROOT)
+    if errors:
+        print("Validation failed:", file=sys.stderr)
+        for err in errors:
+            print(f"  - {err}", file=sys.stderr)
+        raise SystemExit(1)
+
+    print(
+        f"natural-zh v{summary['version']} valid "
+        f"(SKILL.md: {summary['skill_lines']} lines, "
+        f"{summary['references']} references, "
+        f"{summary.get('eval_cases', 0)} eval cases)"
+    )
 
 
 if __name__ == "__main__":
