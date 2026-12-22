@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- **开源社区健康标准**：补齐 [CONTRIBUTING.md](CONTRIBUTING.md)、[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)、[SECURITY.md](SECURITY.md)、[AGENTS.md](AGENTS.md)、PR 模板以及 Bad Case / Bug / 规则建议三套 GitHub Issue Form 模板。
+- **跨端插件与工程配置**：新增 `.claude-plugin/plugin.json` 与 `.claude-plugin/marketplace.json` 支持 Claude Code 插件市场安装；补充 `.editorconfig` 与 `.gitattributes`。
+- **测试与自动发布**：新增零依赖单元测试 [tests/test_validate.py](tests/test_validate.py)，扩展 [scripts/validate.py](scripts/validate.py) 检查插件清单与社区文件完整性，并增加打 tag 自动打包发布 GitHub Release 的工作流 `.github/workflows/release.yml`。
+
 ## 0.2.0
 
 - **核心规则升级（[SKILL.md](SKILL.md)）**：明确“事实与边界保真 > 用户范围与体裁 > 读者与用途 > 表达自然度”四级优先级；补齐“只标问题不重写”审稿模式、本地文档结构保护，以及不做 AI 检测器背书的边界说明；补充 `license` 与 `metadata.version` 标准元数据。

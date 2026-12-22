@@ -1,5 +1,10 @@
 # 好好说话 · natural-zh
 
+[![Validate Skill](https://github.com/ppxu/natural-zh/actions/workflows/validate.yml/badge.svg)](https://github.com/ppxu/natural-zh/actions/workflows/validate.yml)
+[![Release](https://img.shields.io/github/v/release/ppxu/natural-zh?style=flat-square)](https://github.com/ppxu/natural-zh/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
+[![Agent Skills](https://img.shields.io/badge/Agent_Skills-standard-555555?style=flat-square)](https://agentskills.io)
+
 让 AI 按读者和用途调整中文表达。日常问答直接说清楚，写稿或改稿时按需读取对应指南，不把所有文字一律改成口语，也不拿词语黑名单一刀切。
 
 ## 为什么做它
@@ -52,9 +57,16 @@ npx skills add ppxu/natural-zh
 帮我安装这个 skill：https://github.com/ppxu/natural-zh
 ```
 
+### Claude Code 插件市场
+
+```text
+/plugin marketplace add ppxu/natural-zh
+/plugin install natural-zh@natural-zh
+```
+
 ### 手动安装（macOS / Linux）
 
-已安装同名 Skill 时先检查原目录，避免覆盖本地修改。手动复制时请保留整个 `references/` 目录。
+已安装同名 Skill 时先检查原目录，避免覆盖本地修改。手动复制或下载 [Releases](https://github.com/ppxu/natural-zh/releases/latest) 压缩包时，请保留整个 `references/` 目录。
 
 ```bash
 # Codex
@@ -81,6 +93,7 @@ git clone https://github.com/ppxu/natural-zh.git ~/.claude/skills/natural-zh
 natural-zh/
 ├── SKILL.md                  # 主规则：优先级、日常回复与按需路由
 ├── agents/openai.yaml        # Codex 显示与调用配置
+├── .claude-plugin/           # Claude Code 插件与市场清单
 ├── references/
 │   ├── work.md               # 工作沟通、周报、技术文档、变更日志、PRD、界面文字
 │   ├── public.md             # 公开文章、知乎、科普、评测、社交短帖、口播演讲
@@ -88,24 +101,34 @@ natural-zh/
 │   └── edit.md               # 五种改稿模式、8 类高频 AI 味诊察表与风格样本校准
 ├── dist/natural-zh-lite.md   # 网页端 / 规则文件通用直贴版
 ├── evals/cases.json          # 10 个覆盖日常与边界场景的回归测试题
-└── scripts/validate.py       # 零依赖校验脚本（结构检查 + Markdown 保护检查）
+├── scripts/validate.py       # 零依赖校验脚本（结构检查 + Markdown 保护检查）
+└── tests/test_validate.py    # 校验脚本单元测试
 ```
 
-只含文本规则、校验脚本与客户端配置，无需额外 API Key。风格样本只在当前上下文内生效，Skill 不会保存个人画像。
+只含文本规则、静态配置与本地校验脚本，无需额外 API Key。风格样本只在当前上下文内生效，Skill 不会保存个人画像。
 
-## 本地校验
+## 本地校验与测试
 
-修改规则后运行：
+修改规则或配置后运行：
 
 ```bash
 python3 scripts/validate.py
+python3 -m unittest discover -s tests -v
 ```
 
-修改本地 Markdown 文档后，也可以校验代码块、行内代码、标题、链接和 front matter 是否原样保留：
+修改本地 Markdown 文档后，也可以校验代码块、行内代码、标题、链接、表格和 front matter 是否原样保留：
 
 ```bash
 python3 scripts/validate.py --check-markdown before.md after.md
 ```
+
+## 参与贡献
+
+欢迎提交真实 Bad Case、规则优化建议或 Pull Request：
+
+- 遇到 AI 味未去掉、改丢事实或误伤正常表达，直接提 [Bad Case Issue](https://github.com/ppxu/natural-zh/issues/new?template=bad-case.yml)
+- 贡献规范与提交前检查见 [CONTRIBUTING.md](CONTRIBUTING.md)
+- 社区行为准则见 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)，安全反馈渠道见 [SECURITY.md](SECURITY.md)
 
 ## 设计参考
 
