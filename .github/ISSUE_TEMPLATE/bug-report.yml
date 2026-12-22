@@ -1,0 +1,27 @@
+name: Bug 反馈（安装 / 触发 / 校验脚本）
+description: 反馈安装失败、客户端兼容问题或校验脚本异常。
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: 环境信息
+      placeholder: 例如：macOS 15 / Claude Code vX.Y / Codex / Python 3.12
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 执行命令 ...
+        2. 出现错误 ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 错误日志或截图说明
+    validations:
+      required: false

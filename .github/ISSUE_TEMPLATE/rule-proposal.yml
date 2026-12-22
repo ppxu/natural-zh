@@ -1,0 +1,32 @@
+name: 规则优化或新场景建议
+description: 建议改进现有规则、补充对照示例或增加回归测试场景。
+title: "[Proposal] "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 涉及模块
+      options:
+        - 主规则 (SKILL.md)
+        - 工作与生活 (references/work.md)
+        - 写给公众 (references/public.md)
+        - 叙事和角色 (references/story.md)
+        - 改稿与个人风格 (references/edit.md)
+        - 通用直贴版 (dist/natural-zh-lite.md)
+        - 评测集 / 校验工具
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: 想解决什么具体问题？
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: 建议改动与保留边界
+      description: 如果涉及表达病灶，请同时写明“何时改”和“何时保留”。
+    validations:
+      required: true

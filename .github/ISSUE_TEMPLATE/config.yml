@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 查看规则与安装文档
+    url: https://github.com/ppxu/natural-zh#readme
+    about: 安装方式、客户端兼容说明和直贴提示词版都在 README 中。

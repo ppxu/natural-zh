@@ -1,0 +1,45 @@
+name: Bad Case 反馈（AI 味 / 改丢事实 / 误伤）
+description: 反馈一次不理想的改写、起草或日常回复结果，帮助改进规则。
+title: "[Bad Case] "
+labels: ["bad-case"]
+body:
+  - type: dropdown
+    id: problem_type
+    attributes:
+      label: 问题类型
+      options:
+        - AI 味没有去掉
+        - 改丢了事实、数字、否定或限定条件
+        - 过度改写 / 误伤正常表达或专业术语
+        - 破坏了代码、链接、标题或格式结构
+        - 改出了营销号味或刻意装熟腔
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: client_model
+    attributes:
+      label: 客户端与模型
+      placeholder: 例如：Claude Code + Claude Sonnet 4 / Codex + GPT-5 / 网页版直贴
+    validations:
+      required: true
+  - type: textarea
+    id: prompt
+    attributes:
+      label: 你的输入与原稿（请脱敏）
+      description: 贴出触发该问题的指令和原文片段，去掉隐私或敏感信息。
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 模型实际输出
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 你期望的效果或具体不满之处
+      description: 说明哪一句出了问题、理想写法大概什么样。
+    validations:
+      required: true
