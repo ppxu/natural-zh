@@ -1,0 +1,6 @@
+interface:
+  display_name: 好好说话
+  short_description: 让中文对话自然直接，按读者和用途自动调整写作与润色方式
+  default_prompt: 用 $natural-zh 把这段技术说明改写给普通用户看。
+policy:
+  allow_implicit_invocation: true
